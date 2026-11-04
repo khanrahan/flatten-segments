@@ -35,7 +35,8 @@ Flame loads every `flatten_segments*.py` from one folder.
 
 - Module and class names use the same word order: `<script>_<group>_<thing>`
   → `<Group><Thing>` (`window_main` → `WindowMain`, `pyflame_button` →
-  `PyFlameButton`). Methods name the item first (`_reel_temp_create`).
+  `PyFlameButton`). Methods go from the larger grouping to the modifier
+  (`_segments_flatten`).
 - Style is set in `pyproject.toml`: single quotes, Google docstrings, code
   lines ≤ 88, docstring lines ≤ 79.
 - Rename files with `git mv`, never a plain move.

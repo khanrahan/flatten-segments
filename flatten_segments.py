@@ -62,10 +62,6 @@ class FlattenSegments:
         segments: The selected segments, without gaps or transitions.
         desktop: The current Flame desktop.
         sequence: The sequence or clip containing the segments.
-        sequence_current_time_initial: The positioner time before flattening.
-        reel_temp: Temporary reel holding the copied segments.
-        destination_version: New version that receives the flattened result.
-        destination_track: First track of the destination version.
     """
 
     def __init__(self, selection: tuple[object, ...]) -> None:
@@ -83,10 +79,6 @@ class FlattenSegments:
 
         self.desktop = flame.project.current_project.current_workspace.desktop
         self.sequence: flame.PySequence | flame.PyClip | None = None
-        self.sequence_current_time_initial: int | None = None
-        self.reel_temp: flame.PyReel | None = None
-        self.destination_version: flame.PyVersion | None = None
-        self.destination_track: flame.PyTrack | None = None
 
         # Windows
         self._windows = {
@@ -193,42 +185,34 @@ class FlattenSegments:
         """
         self.segments = sorted(self.segments, key=self._get_segment_order)
 
-    def _reel_temp_create(self) -> None:
-        """Create temporary reel.
-
-        Create temporary reel on the desktop to contain the segments during
-        flattening.
-        """
-        self.reel_temp = self.desktop.reel_groups[0].create_reel(
-                'Flatten Segments TEMP')
-
-    def _reel_temp_delete(self) -> None:
-        """Remove it when no longer needed."""
-        flame.delete(self.reel_temp)
-
-    def _destination_create(self) -> None:
-        """Create and store destination track & version in self.sequence."""
-        self.destination_version = self.sequence.create_version()
-        self.destination_track = self.destination_version.tracks[0]
-
-    def _segments_flatten(self) -> None:
+    def _segments_flatten(
+            self, reel_temp: flame.PyReel, destination_track: flame.PyTrack
+    ) -> None:
         """Flatten the selected segments.
 
         This function only takes PySegments. All transitions and gaps should
         already be filtered out.  Copy each selected segment out and then
         overwrite edit to the destination track.  Working from the bottom up,
         the top most segments are what will remain at the end.
+
+        Args:
+            reel_temp: Temporary reel to hold the copied segments.
+            destination_track: Track that receives the flattened result.
         """
         for segment in self.segments:
             segment.selected = True
-            new_clip = self.sequence.copy_selection_to_media_panel(self.reel_temp)
-            self.sequence.overwrite(new_clip, segment.record_in, self.destination_track)
+            new_clip = self.sequence.copy_selection_to_media_panel(reel_temp)
+            self.sequence.overwrite(new_clip, segment.record_in, destination_track)
             flame.execute_shortcut('Deselect')
 
-    def _versions_discard(self) -> None:
-        """Delete every version except the destination version."""
+    def _versions_discard(self, destination_version: flame.PyVersion) -> None:
+        """Delete every version except the destination version.
+
+        Args:
+            destination_version: The version to keep.
+        """
         for version in self.sequence.versions:
-            if version != self.destination_version:
+            if version != destination_version:
                 flame.delete(version, confirm=False)  # confirm this is necessary?
 
     def _desktop_deselect(self) -> None:
@@ -246,30 +230,32 @@ class FlattenSegments:
         """
         # Store Current Sequence & Current Time
         self.sequence = self._get_sequence_parent(self.segments[0])
-        self.sequence_current_time_initial = self.sequence.current_time.get_value()
+        time_initial = self.sequence.current_time.get_value()
 
         # Prepare Selection
         self._selection_deselect()
         self._segments_sort()
 
-        # Create Temporary Reel
-        self._reel_temp_create()
+        # Create Temporary Reel to contain the segments during flattening
+        reel_temp = self.desktop.reel_groups[0].create_reel(
+            'Flatten Segments TEMP')
         self._message('Created temporary reel.')
 
         # Create Destination Version
-        self._destination_create()
+        destination_version = self.sequence.create_version()
+        destination_track = destination_version.tracks[0]
 
         # FLatten
         try:
-            self._segments_flatten()
+            self._segments_flatten(reel_temp, destination_track)
             self._message('Segments flattened.')
         finally:
             # Cleanup
-            self._reel_temp_delete()
+            flame.delete(reel_temp)
             self._message('Deleted temporary reel.')
 
         if discard:
-            self._versions_discard()
+            self._versions_discard(destination_version)
             self._message('Discarded original segments.')
 
         flame.execute_shortcut('Close Current Sequence')
@@ -282,10 +268,10 @@ class FlattenSegments:
         self.sequence.selected = True
 
         # Restore Positioner Position/Time
-        self.sequence.current_time = self.sequence_current_time_initial
+        self.sequence.current_time = time_initial
 
         # Park Vertical Positioner on Destination Track
-        self.sequence.primary_track = self.destination_track
+        self.sequence.primary_track = destination_track
 
     def _on_ok_clicked(self) -> None:
         """Handle Ok button press.

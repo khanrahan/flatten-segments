@@ -259,6 +259,13 @@ class FlattenSegments:
                     title='Nothing to flatten')
                 return
 
+            if self.discard and not PyFlameMessageWindow.confirm(
+                    'Confirm Discard',
+                    'This will remove the starting segments and leave only the '
+                    'flattened segments remaining.<br/>This cannot be undone.',
+                    self.window):
+                return
+
             self.process_selection()
             self.message('Done!')
             self.window.close()

@@ -31,18 +31,18 @@ To Install:
 """
 
 import flame
-from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6 import QtWidgets
 
-from flatten_segments_pyflame_button import PyFlameButton
-from flatten_segments_pyflame_label import PyFlameLabel
 from flatten_segments_pyflame_message_window import PyFlameMessageWindow
-from flatten_segments_pyflame_push_button_menu import PyFlamePushButtonMenu
+from flatten_segments_window_main import WindowMain
 
 TITLE = 'Flatten Segments'
 VERSION_INFO = (2, 1, 0)
 VERSION = '.'.join([str(num) for num in VERSION_INFO])
 TITLE_VERSION = f'{TITLE} v{VERSION}'
 MESSAGE_PREFIX = '[PYTHON]'
+SOURCE_KEEP = 'Keep'
+SOURCE_DISCARD = 'Discard'
 
 
 class FlattenSegments:
@@ -66,18 +66,38 @@ class FlattenSegments:
         self.destination_version = None
         self.destination_track = None
 
-        self.discard = False
+        # Windows
+        self._windows = {
+            'parent': self._get_flame_parent(),
+            'main': None,
+        }
+        self._windows['main'] = WindowMain(TITLE_VERSION, self._windows['parent'])
 
-        # Starting Dimensions
-        self.window_x = 200
-        self.window_y = 130
+        self._windows['main'].sources = [SOURCE_KEEP, SOURCE_DISCARD]
+        self._windows['main'].source_selected = SOURCE_KEEP
 
-        self.main_window()
+        # Window Signals
+        self._windows['main'].signal_ok.connect(self.okay_button)
+        self._windows['main'].signal_cancel.connect(self.cancel_button)
+
+        self._windows['main'].show()
 
     @staticmethod
     def message(string):
         """Print message to shell window and append global MESSAGE_PREFIX."""
         print(' '.join([MESSAGE_PREFIX, string]))
+
+    @staticmethod
+    def _get_flame_parent():
+        """Get the Flame main window QtWidget for use as parent window.
+
+        QtWidgets can accept None as a parent, so returning None is safe.
+        """
+        for widget in QtWidgets.QApplication.topLevelWidgets():
+            if widget.objectName() == 'CF Main Window':
+                return widget
+        FlattenSegments.message('Could not find Flame main window!')
+        return None
 
     def get_specific_parent(self, child, targets):
         """Ascend up the chain of parents until finding the target object.
@@ -194,7 +214,7 @@ class FlattenSegments:
                 for child in reel.children:
                     child.selected = False
 
-    def process_selection(self):
+    def process_selection(self, discard):
         """Where the work gets done!"""
         # Store Current Sequence & Current Time
         self.sequence = self.get_parent_sequence(self.segments[0])
@@ -219,7 +239,7 @@ class FlattenSegments:
         self.delete_temp_reel()
         self.message('Deleted temporary reel.')
 
-        if self.discard:
+        if discard:
             self.discard_versions()
             self.message('Discarded original segments.')
 
@@ -237,91 +257,35 @@ class FlattenSegments:
         # Park Vertical Positioner on Destination Track
         self.sequence.primary_track = self.destination_track
 
-    def main_window(self):
-        """The only GUI."""
+    def okay_button(self):
+        """Triggered when the Okay button at the bottom is pressed."""
+        self.filter_selection()
 
-        def sources_btn_toggle():
-            """Update discard attribute when toggled."""
-            if self.btn_sources.text() == 'Keep':
-                self.discard = False
-            else:
-                self.discard = True
+        if not self.segments:
+            PyFlameMessageWindow.error(
+                'Select at least one segment. '
+                'Gaps and transitions cannot be flattened.',
+                self._windows['main'],
+                title='Nothing to flatten')
+            return
 
-        def okay_button():
-            """Triggered when the Okay button at the bottom is pressed."""
-            self.filter_selection()
+        discard = self._windows['main'].source_selected == SOURCE_DISCARD
 
-            if not self.segments:
-                PyFlameMessageWindow.error(
-                    'Select at least one segment. '
-                    'Gaps and transitions cannot be flattened.',
-                    self.window,
-                    title='Nothing to flatten')
-                return
+        if discard and not PyFlameMessageWindow.confirm(
+                'Confirm Discard',
+                'This will remove the starting segments and leave only the '
+                'flattened segments remaining.<br/>This cannot be undone.',
+                self._windows['main']):
+            return
 
-            if self.discard and not PyFlameMessageWindow.confirm(
-                    'Confirm Discard',
-                    'This will remove the starting segments and leave only the '
-                    'flattened segments remaining.<br/>This cannot be undone.',
-                    self.window):
-                return
+        self.process_selection(discard)
+        self.message('Done!')
+        self._windows['main'].close()
 
-            self.process_selection()
-            self.message('Done!')
-            self.window.close()
-
-        def cancel_button():
-            """Triggered when the Cancel button at the bottom is pressed."""
-            self.message('Cancelled!')
-            self.window.close()
-
-        self.window = QtWidgets.QWidget()
-
-        self.window.setMinimumSize(self.window_x, self.window_y)
-        self.window.setStyleSheet('background-color: #272727')
-        self.window.setWindowTitle(TITLE_VERSION)
-        self.window.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-
-        # Center Window
-        resolution = QtGui.QGuiApplication.primaryScreen().screenGeometry()
-
-        self.window.move(
-                (resolution.width() / 2) - (self.window_x / 2),
-                (resolution.height() / 2) - (self.window_y / 2 + 44))
-
-        # Labels
-        self.label_sources = PyFlameLabel('Source Segments', 'normal')
-
-        # Buttons
-        self.btn_sources = PyFlamePushButtonMenu(
-                'Keep', ['Keep', 'Discard'], menu_action=sources_btn_toggle)
-
-        self.btn_ok = PyFlameButton(
-            'Ok', okay_button, button_color='blue', button_width=110)
-        self.btn_cancel = PyFlameButton('Cancel', cancel_button, button_width=110)
-
-        # Layout
-        self.grid = QtWidgets.QGridLayout()
-        self.grid.setVerticalSpacing(10)
-        self.grid.setHorizontalSpacing(10)
-        self.grid.addWidget(self.label_sources, 0, 0)
-        self.grid.addWidget(self.btn_sources, 0, 1)
-
-        self.hbox = QtWidgets.QHBoxLayout()
-        self.hbox.addStretch(1)
-        self.hbox.addWidget(self.btn_cancel)
-        self.hbox.addWidget(self.btn_ok)
-
-        self.vbox = QtWidgets.QVBoxLayout()
-        self.vbox.setContentsMargins(20, 20, 20, 20)
-        self.vbox.addLayout(self.grid)
-        self.vbox.addSpacing(20)
-        self.vbox.addLayout(self.hbox)
-
-        self.window.setLayout(self.vbox)
-        self.window.show()
-
-        return self.window
+    def cancel_button(self):
+        """Triggered when the Cancel button at the bottom is pressed."""
+        self.message('Cancelled!')
+        self._windows['main'].close()
 
 
 def scope_segment(selection):

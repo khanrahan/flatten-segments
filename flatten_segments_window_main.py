@@ -16,7 +16,7 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
     """Main application window for Flatten Segments.
 
     This class provides the primary interface for the application, including:
-    - Source segments menu button
+    - Starting segments menu button
     - OK/Cancel action buttons
 
     The window uses Qt signals to communicate user interactions to the
@@ -54,7 +54,7 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
 
     def _init_labels(self) -> None:
         """Initialize all label widgets used in the window."""
-        self._labels['sources'] = PyFlameLabel('Source Segments', 'normal')
+        self._labels['sources'] = PyFlameLabel('Starting Segments', 'normal')
 
     def _init_buttons(self) -> None:
         """Initialize all button widgets used in the window."""
@@ -113,10 +113,10 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
 
     @property
     def sources(self) -> list[str]:
-        """Get or set the options offered by the source segments menu.
+        """Get or set the options offered by the starting segments menu.
 
         Returns:
-            The option strings in the source segments menu.
+            The option strings in the starting segments menu.
         """
         return self._buttons['sources'].menu_options
 
@@ -126,10 +126,10 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
 
     @property
     def source_selected(self) -> str:
-        """Get or set the selected source segments option.
+        """Get or set the selected starting segments option.
 
         Returns:
-            The text of the source segments menu button.
+            The text of the starting segments menu button.
         """
         return self._buttons['sources'].text()
 

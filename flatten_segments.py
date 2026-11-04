@@ -327,8 +327,8 @@ class FlattenSegments:
         """Handle Ok button press.
 
         Shows an error and keeps the window open if there are no segments to
-        flatten. Asks for confirmation first if the source segments are to be
-        discarded. Then flattens the segments and closes the window.
+        flatten. Asks for confirmation first if the starting segments are to
+        be discarded. Then flattens the segments and closes the window.
         """
         self._segments_filter()
 

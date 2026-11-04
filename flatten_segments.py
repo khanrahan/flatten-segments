@@ -328,7 +328,7 @@ class FlattenSegments:
 
         Shows an error and keeps the window open if there are no segments to
         flatten. Asks for confirmation first if the starting segments are to
-        be discarded. Then flattens the segments and closes the window.
+        be discarded. Then closes the window and flattens the segments.
         """
         self._segments_filter()
 
@@ -349,9 +349,9 @@ class FlattenSegments:
                 self._windows['main']):
             return
 
+        self._windows['main'].close()
         self._selection_process(discard)
         self._message('Done!')
-        self._windows['main'].close()
 
     def _on_cancel_clicked(self) -> None:
         """Handle Cancel button press."""

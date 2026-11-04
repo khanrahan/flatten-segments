@@ -159,52 +159,19 @@ class FlattenSegments:
         """
         return self._get_specific_parent(child, (flame.PyClip, flame.PySequence))
 
-    def _get_track_parent(self, child: object) -> flame.PyTrack:
-        """Get parent PyTrack object.
-
-        Args:
-            child: Starting flame object.
-
-        Returns:
-            The parent PyTrack.
-        """
-        return self._get_specific_parent(child, (flame.PyTrack))
-
-    def _get_version_parent(self, child: object) -> flame.PyVersion:
-        """Get parent PyVersion object.
-
-        Args:
-            child: Starting flame object.
-
-        Returns:
-            The parent PyVersion.
-        """
-        return self._get_specific_parent(child, (flame.PyVersion))
-
-    def _get_track_index(self, segment: flame.PySegment) -> int:
-        """Get index of parent PyTrack.
+    def _get_segment_order(self, segment: flame.PySegment) -> tuple[int, int]:
+        """Get the indexes of the segment's version and track.
 
         Args:
             segment: Segment to look up.
 
         Returns:
-            Index of the segment's track within its version.
+            Index of the segment's version within the sequence, then index
+            of its track within that version.
         """
-        track = self._get_track_parent(segment)
-        version = self._get_version_parent(segment)
-        return version.tracks.index(track)
-
-    def _get_version_index(self, segment: flame.PySegment) -> int:
-        """Get index of parent PyVersion.
-
-        Args:
-            segment: Segment to look up.
-
-        Returns:
-            Index of the segment's version within the sequence.
-        """
-        version = self._get_version_parent(segment)
-        return self.sequence.versions.index(version)
+        track = self._get_specific_parent(segment, flame.PyTrack)
+        version = self._get_specific_parent(track, flame.PyVersion)
+        return self.sequence.versions.index(version), version.tracks.index(track)
 
     def _selection_deselect(self) -> None:
         """Deselect everything so that lifting from the sequence may begin."""
@@ -224,11 +191,7 @@ class FlattenSegments:
         highest.  This is necessary so segments on higher tracks overwrite
         the lower ones.
         """
-        self.segments = sorted(
-            self.segments,
-            key=lambda segment: (
-                self._get_version_index(segment),
-                self._get_track_index(segment)))
+        self.segments = sorted(self.segments, key=self._get_segment_order)
 
     def _reel_temp_create(self) -> None:
         """Create temporary reel.

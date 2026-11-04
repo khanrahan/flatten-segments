@@ -266,7 +266,7 @@ class FlattenSegments:
         """Delete every version except the destination version."""
         for version in self.sequence.versions:
             if version != self.destination_version:
-                flame.delete(version, confirm=False)
+                flame.delete(version, confirm=False)  # confirm this is necessary?
 
     def _desktop_deselect(self) -> None:
         """Deselect entire desktop."""

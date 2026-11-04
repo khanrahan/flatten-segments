@@ -35,6 +35,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from flatten_segments_pyflame_button import PyFlameButton
 from flatten_segments_pyflame_label import PyFlameLabel
+from flatten_segments_pyflame_message_window import PyFlameMessageWindow
 from flatten_segments_pyflame_push_button_menu import PyFlamePushButtonMenu
 
 TITLE = 'Flatten Segments'
@@ -56,6 +57,7 @@ class FlattenSegments:
         self.message(f'Script called from {__file__}')
 
         self.selection = selection
+        self.segments = []
 
         self.desktop = flame.project.current_project.current_workspace.desktop
         self.sequence = None
@@ -122,6 +124,12 @@ class FlattenSegments:
         for item in self.selection:
             item.selected = False
 
+    def filter_selection(self):
+        """Store the selected segments, leaving out gaps and transitions."""
+        self.segments = [
+            item for item in self.selection
+            if isinstance(item, flame.PySegment) and item.type != 'Gap']
+
     def sort_selection(self):
         """Sort selected PySegment objects.
 
@@ -130,18 +138,14 @@ class FlattenSegments:
         """
         segment_version_track = []
 
-        for segment in self.selection:
-            if not isinstance(segment, flame.PySegment):  # skip PyTransitions
-                continue
-            if segment.type == 'Gap':
-                continue
+        for segment in self.segments:
             segment_version_track.append(
                     (segment,
                      self.get_version_index(segment),
                      self.get_track_index(segment)))
 
         ordered_segments = sorted(segment_version_track, key=lambda x: (x[1], x[2]))
-        self.selection = [obj for (obj, version, track) in ordered_segments]
+        self.segments = [obj for (obj, version, track) in ordered_segments]
 
     def create_temp_reel(self):
         """Create temporary reel.
@@ -169,7 +173,7 @@ class FlattenSegments:
         destination track.  Working from the bottom up, the top most segments are what
         will remain at the end.
         """
-        for segment in self.selection:
+        for segment in self.segments:
             segment.selected = True
             new_clip = self.sequence.copy_selection_to_media_panel(self.reel_temp)
             self.sequence.overwrite(new_clip, segment.record_in, self.destination_track)
@@ -193,7 +197,7 @@ class FlattenSegments:
     def process_selection(self):
         """Where the work gets done!"""
         # Store Current Sequence & Current Time
-        self.sequence = self.get_parent_sequence(self.selection[0])
+        self.sequence = self.get_parent_sequence(self.segments[0])
         self.sequence_current_time_initial = self.sequence.current_time.get_value()
 
         # Prepare Selection
@@ -245,6 +249,16 @@ class FlattenSegments:
 
         def okay_button():
             """Triggered when the Okay button at the bottom is pressed."""
+            self.filter_selection()
+
+            if not self.segments:
+                PyFlameMessageWindow.error(
+                    'Select at least one segment. '
+                    'Gaps and transitions cannot be flattened.',
+                    self.window,
+                    title='Nothing to flatten')
+                return
+
             self.process_selection()
             self.message('Done!')
             self.window.close()

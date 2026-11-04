@@ -12,11 +12,13 @@ Update Date: 03.07.25
 
 Description:
 
-    Takes vertically stacked segments and flattens them to just the top most segments.
+    Takes vertically stacked segments and flattens them to just the top most
+    segments.
 
 Menus:
 
-    Right-click selected segments in a sequence --> Edit... --> Flatten Segments
+    Right-click selected segments in a sequence --> Edit... -->
+        Flatten Segments
 
 To Install:
 
@@ -28,7 +30,11 @@ To Install:
 
     For a specific user on Mac, copy this file to:
     /Users/<user_name>/Library/Preferences/Autodesk/flame/python/
-"""
+"""  # noqa: D205, D212, D415
+
+from __future__ import annotations
+
+from typing import Any
 
 import flame
 from PySide6 import QtWidgets
@@ -48,23 +54,39 @@ SOURCE_DISCARD = 'Discard'
 class FlattenSegments:
     """Flatten segments.
 
-    Takes vertically stacked segments and flattens them to just the top most segment.
+    Takes vertically stacked segments and flattens them to just the top most
+    segment.
+
+    Attributes:
+        selection: The original selection, including any transitions.
+        segments: The selected segments, without gaps or transitions.
+        desktop: The current Flame desktop.
+        sequence: The sequence or clip containing the segments.
+        sequence_current_time_initial: The positioner time before flattening.
+        reel_temp: Temporary reel holding the copied segments.
+        destination_version: New version that receives the flattened result.
+        destination_track: First track of the destination version.
     """
 
-    def __init__(self, selection):
+    def __init__(self, selection: tuple[object, ...]) -> None:
+        """Initialize FlattenSegments instance and show the main window.
 
-        self.message(TITLE_VERSION)
-        self.message(f'Script called from {__file__}')
+        Args:
+            selection: Tuple of selected Flame objects provided by the Flame
+                API.
+        """
+        self._message(TITLE_VERSION)
+        self._message(f'Script called from {__file__}')
 
         self.selection = selection
-        self.segments = []
+        self.segments: list[flame.PySegment] = []
 
         self.desktop = flame.project.current_project.current_workspace.desktop
-        self.sequence = None
-        self.sequence_current_time_initial = None
-        self.reel_temp = None
-        self.destination_version = None
-        self.destination_track = None
+        self.sequence: flame.PySequence | flame.PyClip | None = None
+        self.sequence_current_time_initial: int | None = None
+        self.reel_temp: flame.PyReel | None = None
+        self.destination_version: flame.PyVersion | None = None
+        self.destination_track: flame.PyTrack | None = None
 
         # Windows
         self._windows = {
@@ -77,34 +99,46 @@ class FlattenSegments:
         self._windows['main'].source_selected = SOURCE_KEEP
 
         # Window Signals
-        self._windows['main'].signal_ok.connect(self.okay_button)
-        self._windows['main'].signal_cancel.connect(self.cancel_button)
+        self._windows['main'].signal_ok.connect(self._on_ok_clicked)
+        self._windows['main'].signal_cancel.connect(self._on_cancel_clicked)
 
         self._windows['main'].show()
 
     @staticmethod
-    def message(string):
-        """Print message to shell window and append global MESSAGE_PREFIX."""
+    def _message(string: str) -> None:
+        """Print message to shell window and append global MESSAGE_PREFIX.
+
+        Args:
+            string: Message string to print.
+        """
         print(' '.join([MESSAGE_PREFIX, string]))
 
     @staticmethod
-    def _get_flame_parent():
+    def _get_flame_parent() -> QtWidgets.QWidget | None:
         """Get the Flame main window QtWidget for use as parent window.
 
-        QtWidgets can accept None as a parent, so returning None is safe.
+        Returns:
+            The Flame main window if found, otherwise None. QtWidgets can
+            accept None as a parent, so returning None is safe.
         """
         for widget in QtWidgets.QApplication.topLevelWidgets():
             if widget.objectName() == 'CF Main Window':
                 return widget
-        FlattenSegments.message('Could not find Flame main window!')
+        FlattenSegments._message('Could not find Flame main window!')
         return None
 
-    def get_specific_parent(self, child, targets):
+    @staticmethod
+    def _get_specific_parent(
+            child: object, targets: type | tuple[type, ...]
+    ) -> object:
         """Ascend up the chain of parents until finding the target object.
 
         Args:
             child: Starting flame object.
-            targets: Tuple.  same as isinstance takes.
+            targets: Type or tuple of types, same as isinstance takes.
+
+        Returns:
+            The first object in the chain that is an instance of targets.
         """
         parents = []
 
@@ -116,58 +150,98 @@ class FlattenSegments:
 
         return parents[-1]
 
-    def get_parent_sequence(self, child):
-        """A timeline seems possible to be PyClip or a PySequence."""
-        return self.get_specific_parent(child, (flame.PyClip, flame.PySequence))
+    def _get_sequence_parent(
+            self, child: object
+    ) -> flame.PySequence | flame.PyClip:
+        """Get the parent PySequence or PyClip.
 
-    def get_parent_track(self, flame_object):
-        """Get parent PyTrack object."""
-        return self.get_specific_parent(flame_object, (flame.PyTrack))
+        A timeline seems possible to be PyClip or a PySequence.
 
-    def get_parent_version(self, flame_object):
-        """Get parent PyVersion object."""
-        return self.get_specific_parent(flame_object, (flame.PyVersion))
+        Args:
+            child: Starting flame object.
 
-    def get_track_index(self, segment):
-        """Get index of parent PyTrack."""
-        track = self.get_parent_track(segment)
-        version = self.get_parent_version(segment)
+        Returns:
+            The parent PySequence or PyClip.
+        """
+        return self._get_specific_parent(child, (flame.PyClip, flame.PySequence))
+
+    def _get_track_parent(self, child: object) -> flame.PyTrack:
+        """Get parent PyTrack object.
+
+        Args:
+            child: Starting flame object.
+
+        Returns:
+            The parent PyTrack.
+        """
+        return self._get_specific_parent(child, (flame.PyTrack))
+
+    def _get_version_parent(self, child: object) -> flame.PyVersion:
+        """Get parent PyVersion object.
+
+        Args:
+            child: Starting flame object.
+
+        Returns:
+            The parent PyVersion.
+        """
+        return self._get_specific_parent(child, (flame.PyVersion))
+
+    def _get_track_index(self, segment: flame.PySegment) -> int:
+        """Get index of parent PyTrack.
+
+        Args:
+            segment: Segment to look up.
+
+        Returns:
+            Index of the segment's track within its version.
+        """
+        track = self._get_track_parent(segment)
+        version = self._get_version_parent(segment)
         return version.tracks.index(track)
 
-    def get_version_index(self, segment):
-        """Get index of parent PyVersion."""
-        version = self.get_parent_version(segment)
+    def _get_version_index(self, segment: flame.PySegment) -> int:
+        """Get index of parent PyVersion.
+
+        Args:
+            segment: Segment to look up.
+
+        Returns:
+            Index of the segment's version within the sequence.
+        """
+        version = self._get_version_parent(segment)
         return self.sequence.versions.index(version)
 
-    def deselect_selection(self):
+    def _selection_deselect(self) -> None:
         """Deselect everything so that lifting from the sequence may begin."""
         for item in self.selection:
             item.selected = False
 
-    def filter_selection(self):
+    def _segments_filter(self) -> None:
         """Store the selected segments, leaving out gaps and transitions."""
         self.segments = [
             item for item in self.selection
             if isinstance(item, flame.PySegment) and item.type != 'Gap']
 
-    def sort_selection(self):
+    def _segments_sort(self) -> None:
         """Sort selected PySegment objects.
 
-        Put the selected segments in order from left to right, bottom to top.  This
-        is necessary so segments on higher tracks overwrite the lower ones.
+        Put the selected segments in order from left to right, bottom to top.
+        This is necessary so segments on higher tracks overwrite the lower
+        ones.
         """
         segment_version_track = []
 
         for segment in self.segments:
             segment_version_track.append(
                     (segment,
-                     self.get_version_index(segment),
-                     self.get_track_index(segment)))
+                     self._get_version_index(segment),
+                     self._get_track_index(segment)))
 
         ordered_segments = sorted(segment_version_track, key=lambda x: (x[1], x[2]))
         self.segments = [obj for (obj, version, track) in ordered_segments]
 
-    def create_temp_reel(self):
+    def _reel_temp_create(self) -> None:
         """Create temporary reel.
 
         Create temporary reel on the desktop to contain the segments during
@@ -176,22 +250,22 @@ class FlattenSegments:
         self.reel_temp = self.desktop.reel_groups[0].create_reel(
                 'Flatten Segments TEMP')
 
-    def delete_temp_reel(self):
+    def _reel_temp_delete(self) -> None:
         """Remove it when no longer needed."""
         flame.delete(self.reel_temp)
 
-    def create_destination(self):
+    def _destination_create(self) -> None:
         """Create and store destination track & version in self.sequence."""
         self.destination_version = self.sequence.create_version()
         self.destination_track = self.destination_version.tracks[0]
 
-    def flatten_segments(self):
-        """Flatten the selection.
+    def _segments_flatten(self) -> None:
+        """Flatten the selected segments.
 
-        This function only takes PySegments. All transitions and gaps should already
-        be filtered out.  Copy each selected segment out and then overwrite edit to the
-        destination track.  Working from the bottom up, the top most segments are what
-        will remain at the end.
+        This function only takes PySegments. All transitions and gaps should
+        already be filtered out.  Copy each selected segment out and then
+        overwrite edit to the destination track.  Working from the bottom up,
+        the top most segments are what will remain at the end.
         """
         for segment in self.segments:
             segment.selected = True
@@ -199,13 +273,13 @@ class FlattenSegments:
             self.sequence.overwrite(new_clip, segment.record_in, self.destination_track)
             flame.execute_shortcut('Deselect')
 
-    def discard_versions(self):
-        """Delete version of the parent sequence that are not the destination track."""
+    def _versions_discard(self) -> None:
+        """Delete every version except the destination version."""
         for version in self.sequence.versions:
             if version != self.destination_version:
                 flame.delete(version, confirm=False)
 
-    def deselect_entire_desktop(self):
+    def _desktop_deselect(self) -> None:
         """Deselect entire desktop."""
         desktop_current = flame.project.current_project.current_workspace.desktop
 
@@ -214,41 +288,46 @@ class FlattenSegments:
                 for child in reel.children:
                     child.selected = False
 
-    def process_selection(self, discard):
-        """Where the work gets done!"""
+    def _selection_process(self, discard: bool) -> None:
+        """Where the work gets done!
+
+        Args:
+            discard: True to delete every version except the new one.
+        """
         # Store Current Sequence & Current Time
-        self.sequence = self.get_parent_sequence(self.segments[0])
+        self.sequence = self._get_sequence_parent(self.segments[0])
         self.sequence_current_time_initial = self.sequence.current_time.get_value()
 
         # Prepare Selection
-        self.deselect_selection()
-        self.sort_selection()
+        self._selection_deselect()
+        self._segments_sort()
 
         # Create Temporary Reel
-        self.create_temp_reel()
-        self.message('Created temporary reel.')
+        self._reel_temp_create()
+        self._message('Created temporary reel.')
 
         # Create Destination Version
-        self.create_destination()
+        self._destination_create()
 
         # FLatten
-        self.flatten_segments()
-        self.message('Segments flattened.')
+        self._segments_flatten()
+        self._message('Segments flattened.')
 
         # Cleanup
-        self.delete_temp_reel()
-        self.message('Deleted temporary reel.')
+        self._reel_temp_delete()
+        self._message('Deleted temporary reel.')
 
         if discard:
-            self.discard_versions()
-            self.message('Discarded original segments.')
+            self._versions_discard()
+            self._message('Discarded original segments.')
 
         flame.execute_shortcut('Close Current Sequence')
 
         # Restore Selection
-        # Necessary to deselect the entire desktop because otherwise the selection moves
-        # to the first clip in the first reel during delete_temp_reel()
-        self.deselect_entire_desktop()
+        # Necessary to deselect the entire desktop because otherwise the
+        # selection moves to the first clip in the first reel during
+        # deleting the temporary reel.
+        self._desktop_deselect()
         self.sequence.selected = True
 
         # Restore Positioner Position/Time
@@ -257,9 +336,14 @@ class FlattenSegments:
         # Park Vertical Positioner on Destination Track
         self.sequence.primary_track = self.destination_track
 
-    def okay_button(self):
-        """Triggered when the Okay button at the bottom is pressed."""
-        self.filter_selection()
+    def _on_ok_clicked(self) -> None:
+        """Handle Ok button press.
+
+        Shows an error and keeps the window open if there are no segments to
+        flatten. Asks for confirmation first if the source segments are to be
+        discarded. Then flattens the segments and closes the window.
+        """
+        self._segments_filter()
 
         if not self.segments:
             PyFlameMessageWindow.error(
@@ -278,22 +362,28 @@ class FlattenSegments:
                 self._windows['main']):
             return
 
-        self.process_selection(discard)
-        self.message('Done!')
+        self._selection_process(discard)
+        self._message('Done!')
         self._windows['main'].close()
 
-    def cancel_button(self):
-        """Triggered when the Cancel button at the bottom is pressed."""
-        self.message('Cancelled!')
+    def _on_cancel_clicked(self) -> None:
+        """Handle Cancel button press."""
+        self._message('Cancelled!')
         self._windows['main'].close()
 
 
-def scope_segment(selection):
+def scope_selection_timeline(selection: tuple[object, ...]) -> bool:
     """Return bool for whether selection contains only valid objects.
 
-    PyTransition is included because a shift + left click range selection of segments
-    will include the transitions in between.  Otherwise, the artist will not be
-    presented with the menu item.
+    PyTransition is included because a shift + left click range selection of
+    segments will include the transitions in between.  Otherwise, the artist
+    will not be presented with the menu item.
+
+    Args:
+        selection: Tuple of selected Flame objects to validate.
+
+    Returns:
+        True if all items are PyClip, PySegment or PyTransition objects.
     """
     valid_objects = (
             flame.PyClip,
@@ -303,11 +393,14 @@ def scope_segment(selection):
     return all(isinstance(item, valid_objects) for item in selection)
 
 
-def get_timeline_custom_ui_actions():
-    """Python hook to add custom right click menu inside timeline window."""
-    return [{'name': 'Edit...',
-             'actions': [{'name': 'Flatten Segments',
-                          'isVisible': scope_segment,
-                          'execute': FlattenSegments,
-                          'minimumVersion': '2025'}]
-           }]
+def get_timeline_custom_ui_actions() -> list[dict[str, Any]]:
+    """Add right click menu item to Timeline."""
+    menu_name = 'Edit...'
+    action = {
+        'name': 'Flatten Segments',
+        'isVisible': scope_selection_timeline,
+        'execute': FlattenSegments,
+        'minimumVersion': '2025'
+    }
+    menu = {'name': menu_name, 'actions': [action]}
+    return [menu]

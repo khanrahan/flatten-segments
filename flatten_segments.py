@@ -22,13 +22,15 @@ Menus:
 
 To Install:
 
-    For all users, copy this file to:
+    Copy all of the flatten_segments*.py files together into the same folder.
+
+    For all users, copy the files to:
     /opt/Autodesk/shared/python/
 
-    For a specific user on Linux, copy this file to:
+    For a specific user on Linux, copy the files to:
     /home/<user_name>/flame/python/
 
-    For a specific user on Mac, copy this file to:
+    For a specific user on Mac, copy the files to:
     /Users/<user_name>/Library/Preferences/Autodesk/flame/python/
 """  # noqa: D205, D212, D415
 

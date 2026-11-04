@@ -297,12 +297,13 @@ class FlattenSegments:
         self._destination_create()
 
         # FLatten
-        self._segments_flatten()
-        self._message('Segments flattened.')
-
-        # Cleanup
-        self._reel_temp_delete()
-        self._message('Deleted temporary reel.')
+        try:
+            self._segments_flatten()
+            self._message('Segments flattened.')
+        finally:
+            # Cleanup
+            self._reel_temp_delete()
+            self._message('Deleted temporary reel.')
 
         if discard:
             self._versions_discard()

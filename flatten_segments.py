@@ -30,229 +30,18 @@ To Install:
     /Users/<user_name>/Library/Preferences/Autodesk/flame/python/
 """
 
-from functools import partial
-
 import flame
 from PySide6 import QtCore, QtGui, QtWidgets
+
+from flatten_segments_pyflame_button import PyFlameButton
+from flatten_segments_pyflame_label import PyFlameLabel
+from flatten_segments_pyflame_push_button_menu import PyFlamePushButtonMenu
 
 TITLE = 'Flatten Segments'
 VERSION_INFO = (2, 1, 0)
 VERSION = '.'.join([str(num) for num in VERSION_INFO])
 TITLE_VERSION = f'{TITLE} v{VERSION}'
 MESSAGE_PREFIX = '[PYTHON]'
-
-
-class FlameButton(QtWidgets.QPushButton):
-    """Custom Qt Flame Button Widget v2.1
-
-    button_name: button text [str]
-    connect: execute when clicked [function]
-    button_color: (optional) normal, blue [str]
-    button_width: (optional) default is 150 [int]
-    button_max_width: (optional) default is 150 [int]
-
-    Usage:
-
-        button = FlameButton(
-            'Button Name', do_something__when_pressed, button_color='blue')
-    """
-
-    def __init__(self, button_name, connect, button_color='normal', button_width=150,
-                 button_max_width=150):
-        super().__init__()
-
-        self.setText(button_name)
-        self.setMinimumSize(QtCore.QSize(button_width, 28))
-        self.setMaximumSize(QtCore.QSize(button_max_width, 28))
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.clicked.connect(connect)
-        if button_color == 'normal':
-            self.setStyleSheet("""
-                QPushButton {
-                    color: rgb(154, 154, 154);
-                    background-color: rgb(58, 58, 58);
-                    border: none;
-                    font: 14px "Discreet"}
-                QPushButton:hover {
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:pressed {
-                    color: rgb(159, 159, 159);
-                    background-color: rgb(66, 66, 66);
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:disabled {
-                    color: rgb(116, 116, 116);
-                    background-color: rgb(58, 58, 58);
-                    border: none}
-                QToolTip {
-                    color: rgb(170, 170, 170);
-                    background-color: rgb(71, 71, 71);
-                    border: 10px solid rgb(71, 71, 71)}""")
-        elif button_color == 'blue':
-            self.setStyleSheet("""
-                QPushButton {
-                    color: rgb(190, 190, 190);
-                    background-color: rgb(0, 110, 175);
-                    border: none;
-                    font: 12px "Discreet"}
-                QPushButton:hover {
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:pressed {
-                    color: rgb(159, 159, 159);
-                    border: 1px solid rgb(90, 90, 90)
-                QPushButton:disabled {
-                    color: rgb(116, 116, 116);
-                    background-color: rgb(58, 58, 58);
-                    border: none}
-                QToolTip {
-                    color: rgb(170, 170, 170);
-                    background-color: rgb(71, 71, 71);
-                    border: 10px solid rgb(71, 71, 71)}""")
-
-
-class FlameLabel(QtWidgets.QLabel):
-    """Custom Qt Flame Label Widget v2.1
-
-    label_name:  text displayed [str]
-    label_type:  (optional) select from different styles:
-                 normal, underline, background. default is normal [str]
-    label_width: (optional) default is 150 [int]
-
-    Usage:
-
-        label = FlameLabel('Label Name', 'normal', 300)
-    """
-
-    def __init__(self, label_name, label_type='normal', label_width=150):
-        super().__init__()
-
-        self.setText(label_name)
-        self.setMinimumSize(label_width, 28)
-        self.setMaximumHeight(28)
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-
-        # Set label stylesheet based on label_type
-
-        if label_type == 'normal':
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-        elif label_type == 'underline':
-            self.setAlignment(QtCore.Qt.AlignCenter)
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    border-bottom: 1px inset rgb(40, 40, 40);
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-        elif label_type == 'background':
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    background-color: rgb(30, 30, 30);
-                    padding-left: 5px;
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-
-
-class FlamePushButtonMenu(QtWidgets.QPushButton):
-    """Custom Qt Flame Menu Push Button Widget v3.1
-
-    button_name: text displayed on button [str]
-    menu_options: list of options show when button is pressed [list]
-    menu_width: (optional) width of widget. default is 150. [int]
-    max_menu_width: (optional) set maximum width of widget. default is 2000. [int]
-    menu_action: (optional) execute when button is changed. [function]
-
-    Usage:
-
-        push_button_menu_options = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
-        menu_push_button = FlamePushButtonMenu(
-            'push_button_name', push_button_menu_options)
-
-        or
-
-        push_button_menu_options = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
-        menu_push_button = FlamePushButtonMenu(
-            push_button_menu_options[0], push_button_menu_options)
-
-    Notes:
-        Started as v2.1
-        v3.1 adds a functionionality to set the width of the menu to be the same as the
-        button.
-    """
-
-    def __init__(self, button_name, menu_options, menu_width=240, max_menu_width=2000,
-                 menu_action=None):
-        super().__init__()
-
-        self.button_name = button_name
-        self.menu_options = menu_options
-        self.menu_action = menu_action
-
-        self.setText(button_name)
-        self.setMinimumHeight(28)
-        self.setMinimumWidth(menu_width)
-        self.setMaximumWidth(max_menu_width)  # is max necessary?
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.setStyleSheet("""
-            QPushButton {
-                color: rgb(154, 154, 154);
-                background-color: rgb(45, 55, 68);
-                border: none;
-                font: 14px "Discreet";
-                padding-left: 9px;
-                text-align: left}
-            QPushButton:disabled {
-                color: rgb(116, 116, 116);
-                background-color: rgb(45, 55, 68);
-                border: none}
-            QPushButton:hover {
-                border: 1px solid rgb(90, 90, 90)}
-            QToolTip {
-                color: rgb(170, 170, 170);
-                background-color: rgb(71, 71, 71);
-                border: 10px solid rgb(71, 71, 71)}""")
-
-        # Menu
-        def match_width():
-            """Match menu width to the parent push button width."""
-            self.pushbutton_menu.setMinimumWidth(self.size().width())
-
-        self.pushbutton_menu = QtWidgets.QMenu(self)
-        self.pushbutton_menu.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.pushbutton_menu.aboutToShow.connect(match_width)
-        self.pushbutton_menu.setStyleSheet("""
-            QMenu {
-                color: rgb(154, 154, 154);
-                background-color: rgb(45, 55, 68);
-                border: none;
-                font: 14px "Discreet"}
-            QMenu::item:selected {
-                color: rgb(217, 217, 217);
-                background-color: rgb(58, 69, 81)}""")
-
-        self.populate_menu(menu_options)
-        self.setMenu(self.pushbutton_menu)
-
-    def create_menu(self, option, menu_action):
-        """Create it!"""
-        self.setText(option)
-
-        if menu_action:
-            menu_action()
-
-    def populate_menu(self, options):
-        """Empty the menu then reassemble the options."""
-        self.pushbutton_menu.clear()
-
-        for option in options:
-            self.pushbutton_menu.addAction(
-                option, partial(self.create_menu, option, self.menu_action))
 
 
 class FlattenSegments:
@@ -480,15 +269,15 @@ class FlattenSegments:
                 (resolution.height() / 2) - (self.window_y / 2 + 44))
 
         # Labels
-        self.label_sources = FlameLabel('Source Segments', 'normal')
+        self.label_sources = PyFlameLabel('Source Segments', 'normal')
 
         # Buttons
-        self.btn_sources = FlamePushButtonMenu(
+        self.btn_sources = PyFlamePushButtonMenu(
                 'Keep', ['Keep', 'Discard'], menu_action=sources_btn_toggle)
 
-        self.btn_ok = FlameButton(
+        self.btn_ok = PyFlameButton(
             'Ok', okay_button, button_color='blue', button_width=110)
-        self.btn_cancel = FlameButton('Cancel', cancel_button, button_width=110)
+        self.btn_cancel = PyFlameButton('Cancel', cancel_button, button_width=110)
 
         # Layout
         self.grid = QtWidgets.QGridLayout()

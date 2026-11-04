@@ -59,7 +59,6 @@ class FlattenSegments:
 
     Attributes:
         selection: The original selection, including any transitions.
-        segments: The selected segments, without gaps or transitions.
         desktop: The current Flame desktop.
         sequence: The sequence or clip containing the segments.
     """
@@ -75,7 +74,6 @@ class FlattenSegments:
         self._message(f'Script called from {__file__}')
 
         self.selection = selection
-        self.segments: list[flame.PySegment] = []
 
         self.desktop = flame.project.current_project.current_workspace.desktop
         self.sequence: flame.PySequence | flame.PyClip | None = None
@@ -170,23 +168,17 @@ class FlattenSegments:
         for item in self.selection:
             item.selected = False
 
-    def _segments_filter(self) -> None:
-        """Store the selected segments, leaving out gaps and transitions."""
-        self.segments = [
+    def _get_segments(self) -> list[flame.PySegment]:
+        """Return the selected segments, leaving out gaps and transitions."""
+        return [
             item for item in self.selection
             if isinstance(item, flame.PySegment) and item.type != 'Gap']
 
-    def _segments_sort(self) -> None:
-        """Sort the segments by version, then by track.
-
-        Segments end up ordered from the lowest version and track to the
-        highest.  This is necessary so segments on higher tracks overwrite
-        the lower ones.
-        """
-        self.segments = sorted(self.segments, key=self._get_segment_order)
-
     def _segments_flatten(
-            self, reel_temp: flame.PyReel, destination_track: flame.PyTrack
+            self,
+            segments: list[flame.PySegment],
+            reel_temp: flame.PyReel,
+            destination_track: flame.PyTrack,
     ) -> None:
         """Flatten the selected segments.
 
@@ -196,10 +188,11 @@ class FlattenSegments:
         the top most segments are what will remain at the end.
 
         Args:
+            segments: The segments to flatten, ordered bottom to top.
             reel_temp: Temporary reel to hold the copied segments.
             destination_track: Track that receives the flattened result.
         """
-        for segment in self.segments:
+        for segment in segments:
             segment.selected = True
             new_clip = self.sequence.copy_selection_to_media_panel(reel_temp)
             self.sequence.overwrite(new_clip, segment.record_in, destination_track)
@@ -222,19 +215,24 @@ class FlattenSegments:
                 for child in reel.children:
                     child.selected = False
 
-    def _selection_process(self, discard: bool) -> None:
+    def _selection_process(
+            self, segments: list[flame.PySegment], discard: bool
+    ) -> None:
         """Where the work gets done!
 
         Args:
+            segments: The segments to flatten.
             discard: True to delete every version except the new one.
         """
         # Store Current Sequence & Current Time
-        self.sequence = self._get_sequence_parent(self.segments[0])
+        self.sequence = self._get_sequence_parent(segments[0])
         time_initial = self.sequence.current_time.get_value()
 
         # Prepare Selection
         self._selection_deselect()
-        self._segments_sort()
+
+        # Sort bottom to top, so segments on higher tracks overwrite the lower
+        segments = sorted(segments, key=self._get_segment_order)
 
         # Create Temporary Reel to contain the segments during flattening
         reel_temp = self.desktop.reel_groups[0].create_reel(
@@ -247,7 +245,7 @@ class FlattenSegments:
 
         # FLatten
         try:
-            self._segments_flatten(reel_temp, destination_track)
+            self._segments_flatten(segments, reel_temp, destination_track)
             self._message('Segments flattened.')
         finally:
             # Cleanup
@@ -280,9 +278,9 @@ class FlattenSegments:
         flatten. Asks for confirmation first if the starting segments are to
         be discarded. Then closes the window and flattens the segments.
         """
-        self._segments_filter()
+        segments = self._get_segments()
 
-        if not self.segments:
+        if not segments:
             PyFlameMessageWindow.error(
                 'Select at least one segment. '
                 'Gaps and transitions cannot be flattened.',
@@ -300,7 +298,7 @@ class FlattenSegments:
             return
 
         self._windows['main'].close()
-        self._selection_process(discard)
+        self._selection_process(segments, discard)
         self._message('Done!')
 
     def _on_cancel_clicked(self) -> None:

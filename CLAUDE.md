@@ -49,9 +49,9 @@ Flame loads every `flatten_segments*.py` from one folder.
   `pyproject.toml`. Bump all three together, along with `Update Date`.
   `tests/test_version.py` checks they match.
 - `FlattenSegments._windows` stays a dict keyed `'parent'`, `'main'`.
-- The flatten order matters. `_segments_sort` orders the segments by version
-  and track, bottom to top, and `_segments_flatten` overwrites them onto the
-  destination track in that order, so the top segments win.
+- The flatten order matters. `_selection_process` sorts the segments by
+  version and track, bottom to top, and `_segments_flatten` overwrites them
+  onto the destination track in that order, so the top segments win.
 - Discard deletes every version of the sequence except the new one, with
   `confirm=False`. That is why Ok asks for confirmation first when Discard
   is selected. Ok also refuses to run with no segments selected; gaps and

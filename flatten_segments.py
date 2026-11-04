@@ -140,15 +140,9 @@ class FlattenSegments:
         Returns:
             The first object in the chain that is an instance of targets.
         """
-        parents = []
-
-        while child:
-            if isinstance(child, targets):
-                break
+        while not isinstance(child, targets):
             child = child.parent
-            parents.append(child)
-
-        return parents[-1]
+        return child
 
     def _get_sequence_parent(
             self, child: object
@@ -224,22 +218,17 @@ class FlattenSegments:
             if isinstance(item, flame.PySegment) and item.type != 'Gap']
 
     def _segments_sort(self) -> None:
-        """Sort selected PySegment objects.
+        """Sort the segments by version, then by track.
 
-        Put the selected segments in order from left to right, bottom to top.
-        This is necessary so segments on higher tracks overwrite the lower
-        ones.
+        Segments end up ordered from the lowest version and track to the
+        highest.  This is necessary so segments on higher tracks overwrite
+        the lower ones.
         """
-        segment_version_track = []
-
-        for segment in self.segments:
-            segment_version_track.append(
-                    (segment,
-                     self._get_version_index(segment),
-                     self._get_track_index(segment)))
-
-        ordered_segments = sorted(segment_version_track, key=lambda x: (x[1], x[2]))
-        self.segments = [obj for (obj, version, track) in ordered_segments]
+        self.segments = sorted(
+            self.segments,
+            key=lambda segment: (
+                self._get_version_index(segment),
+                self._get_track_index(segment)))
 
     def _reel_temp_create(self) -> None:
         """Create temporary reel.
@@ -281,9 +270,7 @@ class FlattenSegments:
 
     def _desktop_deselect(self) -> None:
         """Deselect entire desktop."""
-        desktop_current = flame.project.current_project.current_workspace.desktop
-
-        for reel_group in desktop_current.reel_groups:
+        for reel_group in self.desktop.reel_groups:
             for reel in reel_group.reels:
                 for child in reel.children:
                     child.selected = False

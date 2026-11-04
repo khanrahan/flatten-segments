@@ -96,12 +96,12 @@ class FlattenSegments:
 
     @staticmethod
     def _message(string: str) -> None:
-        """Print message to shell window and append global MESSAGE_PREFIX.
+        """Print message to shell window, prefixed with MESSAGE_PREFIX.
 
         Args:
             string: Message string to print.
         """
-        print(' '.join([MESSAGE_PREFIX, string]))
+        print(MESSAGE_PREFIX, string)
 
     @staticmethod
     def _get_flame_parent() -> QtWidgets.QWidget | None:
@@ -218,7 +218,7 @@ class FlattenSegments:
     def _selection_process(
             self, segments: list[flame.PySegment], discard: bool
     ) -> None:
-        """Where the work gets done!
+        """Flatten the segments onto a new version, then restore the state.
 
         Args:
             segments: The segments to flatten.
@@ -243,7 +243,7 @@ class FlattenSegments:
         destination_version = self.sequence.create_version()
         destination_track = destination_version.tracks[0]
 
-        # FLatten
+        # Flatten
         try:
             self._segments_flatten(segments, reel_temp, destination_track)
             self._message('Segments flattened.')
@@ -260,8 +260,8 @@ class FlattenSegments:
 
         # Restore Selection
         # Necessary to deselect the entire desktop because otherwise the
-        # selection moves to the first clip in the first reel during
-        # deleting the temporary reel.
+        # selection moves to the first clip in the first reel when the
+        # temporary reel is deleted.
         self._desktop_deselect()
         self.sequence.selected = True
 

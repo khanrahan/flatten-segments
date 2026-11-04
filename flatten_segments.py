@@ -2,13 +2,13 @@
 Script Name: Flatten Segments
 Written by: Kieran Hanrahan
 
-Script Version: 2.1.0
+Script Version: 2.1.1
 Flame Version: 2025
 
 URL: http://github.com/khanrahan/flatten-segments
 
 Creation Date: 01.12.24
-Update Date: 03.07.25
+Update Date: 12.19.26
 
 Description:
 
@@ -42,7 +42,7 @@ from flatten_segments_pyflame_window_message import PyFlameWindowMessage
 from flatten_segments_window_main import WindowMain
 
 TITLE = 'Flatten Segments'
-VERSION_INFO = (2, 1, 0)
+VERSION_INFO = (2, 1, 1)
 VERSION = '.'.join([str(num) for num in VERSION_INFO])
 TITLE_VERSION = f'{TITLE} v{VERSION}'
 MESSAGE_PREFIX = '[PYTHON]'

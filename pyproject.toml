@@ -1,6 +1,6 @@
 [project]
 name = "flatten-segments"
-version = "2.1.0"
+version = "2.1.1"
 requires-python = ">=3.11"  # Flame 2025 uses Python 3.11
 
 [project.optional-dependencies]

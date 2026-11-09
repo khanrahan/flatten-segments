@@ -1,12 +1,12 @@
-"""PyFlame Message Window Widget Module.
+"""PyFlame Window Message Widget Module.
 
-Script Version: 1.2.0
+Script Version: 3.0.1
 URL: http://www.github.com/khanrahan/
 Creation Date: 10.28.26
-Update Date: 11.02.26
+Update Date: 11.09.26
 
 Description:
-    This module provides the PyFlameMessageWindow widget class for creating
+    This module provides the PyFlameWindowMessage widget class for creating
     Flame-themed message dialog windows.
 
 Credits:
@@ -21,35 +21,36 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from flatten_segments_pyflame_button import PyFlameButton
 from flatten_segments_pyflame_colors import PyFlameColors
 from flatten_segments_pyflame_label import PyFlameLabel
-from flatten_segments_window_mixin import WindowMixin
+from flatten_segments_pyflame_window_mixin import WindowDragMixin, WindowMixin
 
 
-class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
-    """Custom PyFlame Message Window Widget.
+class PyFlameWindowMessage(WindowDragMixin, WindowMixin, QtWidgets.QDialog):
+    """Custom PyFlame Window Message Widget.
 
     A custom dialog window with Flame-style theming that displays a message
     to the user. The window can be used to show informational messages, errors,
     warnings, or confirmation dialogs. The window type determines which buttons
     are shown and the color of the side bar. The window is frameless and can
-    be dragged by clicking and dragging anywhere on the window.
+    be dragged by clicking and dragging anywhere on the window outside the
+    message text.
 
     Examples:
         Error message:
-            >>> PyFlameMessageWindow.error('An error occurred', parent)
+            >>> PyFlameWindowMessage.error('An error occurred', parent)
 
         Confirmation dialog:
-            >>> if PyFlameMessageWindow.confirm(
+            >>> if PyFlameWindowMessage.confirm(
             ...     'Confirm Operation',
             ...     'Are you sure you want to proceed?', parent):
             ...     print('User confirmed')
 
         Warning dialog:
-            >>> if PyFlameMessageWindow.warning(
+            >>> if PyFlameWindowMessage.warning(
             ...     'Warning', 'This operation cannot be undone', parent):
             ...     proceed_with_operation()
 
         Informational message:
-            >>> PyFlameMessageWindow(
+            >>> PyFlameWindowMessage(
             ...     'Information', 'message',
             ...     'Operation completed successfully', parent).exec()
 
@@ -67,7 +68,6 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
     _YELLOW_GOLD = QtGui.QColor(200, 172, 30)
 
     # Type hints for instance attributes
-    _start_position: QtCore.QPoint
     cancel_button: PyFlameButton | None
     confirm_button: PyFlameButton | None
     grid: QtWidgets.QGridLayout
@@ -83,7 +83,7 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
             message: str,
             parent: QtWidgets.QWidget | None = None
     ) -> None:
-        """Initialize the PyFlameMessageWindow instance.
+        """Initialize the PyFlameWindowMessage instance.
 
         Validates all parameters, stores instance variables, and initializes
         the window properties, UI widgets, and layout. The window is centered
@@ -99,8 +99,12 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
                 'warning' types show Confirm/Cancel buttons. 'message' and
                 'error' types show an Ok button.
             message: Text to display in the message body of the window. Can
-                be an empty string. HTML tags like '<br>', '<center>', and
-                '<dd>' are automatically stripped.
+                be an empty string. Rich text is auto-detected from the first
+                tag, so '<br/>' works and text such as 'x < 5' or
+                '<shot>_<version###>' is shown as typed. Mixing them is not
+                safe: a token before '<br/>' leaves the '<br/>' showing, and
+                one after it is lost. A known HTML tag name such as '<Title>'
+                is still treated as markup.
             parent: Optional parent widget for the message window. If
                 provided, the window will be a child of this widget.
 
@@ -119,10 +123,10 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
 
         # Side bar color mapping for message types
         self._side_bar_colors = {
-            'confirm': PyFlameMessageWindow._GREY,
-            'error': PyFlameMessageWindow._YELLOW_GOLD,
-            'message': PyFlameMessageWindow._BLUE,
-            'warning': PyFlameMessageWindow._RED,
+            'confirm': PyFlameWindowMessage._GREY,
+            'error': PyFlameWindowMessage._YELLOW_GOLD,
+            'message': PyFlameWindowMessage._BLUE,
+            'warning': PyFlameWindowMessage._RED,
         }
 
         # Store instance variables
@@ -192,19 +196,26 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
             color: {PyFlameColors.TEXT_PRIMARY};
             font: 18px 'Discreet'""")
 
-        self.message_text_edit = QtWidgets.QTextEdit(message)
-        self.message_text_edit.setDisabled(True)
+        # QTextEdit(message) always parses HTML. setText() detects it instead.
+        self.message_text_edit = QtWidgets.QTextEdit()
+        self.message_text_edit.setText(message)
+        # Read only rather than disabled, so the scroll bar still works.
+        self.message_text_edit.setReadOnly(True)
+        self.message_text_edit.setFocusPolicy(QtCore.Qt.ClickFocus)
         self.message_text_edit.setStyleSheet(WindowMixin.TEXT_EDIT_STYLESHEET)
 
         # Create buttons based on message type
         if message_type in ('confirm', 'warning'):
             self.confirm_button = PyFlameButton(
-                'Confirm', self.accept, button_color='blue', button_width=110)
-            self.cancel_button = PyFlameButton('Cancel', self.reject, button_width=110)
+                'Confirm', button_color='blue', button_width=110)
+            self.confirm_button.clicked.connect(self.accept)
+            self.cancel_button = PyFlameButton('Cancel', button_width=110)
+            self.cancel_button.clicked.connect(self.reject)
             self.ok_button = None
         else:
             self.ok_button = PyFlameButton(
-                'Ok', self.accept, button_color='blue', button_width=110)
+                'Ok', button_color='blue', button_width=110)
+            self.ok_button.clicked.connect(self.accept)
             self.confirm_button = None
             self.cancel_button = None
 
@@ -308,44 +319,10 @@ class PyFlameMessageWindow(WindowMixin, QtWidgets.QDialog):
         """
         painter = QtGui.QPainter(self)
 
-        line_color = self._side_bar_colors.get(
-            self.message_type, self._side_bar_colors['confirm'])
+        line_color = self._side_bar_colors[self.message_type]
 
         painter.setPen(QtGui.QPen(line_color, 6, QtCore.Qt.SolidLine))
         painter.drawLine(0, 0, 0, 330)
 
         painter.setPen(QtGui.QPen(QtGui.QColor(71, 71, 71), .5, QtCore.Qt.SolidLine))
         painter.drawLine(0, 40, 500, 40)
-
-    def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
-        """Handle mouse press events.
-
-        Stores the initial mouse position when the mouse button is pressed.
-        This is used to enable dragging the frameless window.
-
-        Args:
-            event: Mouse event information from Qt.
-        """
-        self._start_position = event.globalPos()
-
-    def mouseMoveEvent(self, event: QtGui.QMouseEvent) -> None:
-        """Handle mouse move event.
-
-        Moves the window when the mouse is dragged while pressed. This
-        enables dragging the frameless window by clicking and dragging
-        anywhere on the window.
-
-        Args:
-            event: Mouse event information from Qt.
-
-        Note:
-            Silently handles AttributeError and RuntimeError exceptions
-            that may occur if the window is being destroyed or if
-            _start_position is not set.
-        """
-        try:
-            delta = QtCore.QPoint(event.globalPos() - self._start_position)
-            self.move(self.x() + delta.x(), self.y() + delta.y())
-            self._start_position = event.globalPos()
-        except (AttributeError, RuntimeError):
-            pass

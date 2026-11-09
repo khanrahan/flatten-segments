@@ -9,7 +9,7 @@ from PySide6 import QtCore, QtWidgets
 from flatten_segments_pyflame_button import PyFlameButton
 from flatten_segments_pyflame_label import PyFlameLabel
 from flatten_segments_pyflame_push_button_menu import PyFlamePushButtonMenu
-from flatten_segments_window_mixin import WindowMixin
+from flatten_segments_pyflame_window_mixin import WindowMixin
 
 
 class WindowMain(WindowMixin, QtWidgets.QWidget):
@@ -60,9 +60,18 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
         """Initialize all button widgets used in the window."""
         self._buttons['sources'] = PyFlamePushButtonMenu('', [])
         self._buttons['ok'] = PyFlameButton(
-            'Ok', self.signal_ok.emit, button_color='blue', button_width=110)
-        self._buttons['cancel'] = PyFlameButton(
-            'Cancel', self.signal_cancel.emit, button_width=110)
+            'Ok', button_color='blue', button_width=110)
+        self._buttons['ok'].clicked.connect(self._on_ok_clicked)
+        self._buttons['cancel'] = PyFlameButton('Cancel', button_width=110)
+        self._buttons['cancel'].clicked.connect(self._on_cancel_clicked)
+
+    def _on_ok_clicked(self) -> None:
+        """Emit signal_ok; ignore the checked state clicked emits."""
+        self.signal_ok.emit()
+
+    def _on_cancel_clicked(self) -> None:
+        """Emit signal_cancel; ignore the checked state clicked emits."""
+        self.signal_cancel.emit()
 
     def _init_layouts(self) -> None:
         """Initialize and configure all layout managers for the window."""

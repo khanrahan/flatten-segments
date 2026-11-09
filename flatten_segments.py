@@ -39,7 +39,7 @@ from typing import Any
 import flame
 from PySide6 import QtWidgets
 
-from flatten_segments_pyflame_message_window import PyFlameMessageWindow
+from flatten_segments_pyflame_window_message import PyFlameWindowMessage
 from flatten_segments_window_main import WindowMain
 
 TITLE = 'Flatten Segments'
@@ -281,7 +281,7 @@ class FlattenSegments:
         segments = self._get_segments()
 
         if not segments:
-            PyFlameMessageWindow.error(
+            PyFlameWindowMessage.error(
                 'Select at least one segment. '
                 'Gaps and transitions cannot be flattened.',
                 self._windows['main'],
@@ -290,7 +290,7 @@ class FlattenSegments:
 
         discard = self._windows['main'].source_selected == SOURCE_DISCARD
 
-        if discard and not PyFlameMessageWindow.confirm(
+        if discard and not PyFlameWindowMessage.confirm(
                 'Confirm Discard',
                 'This will remove the starting segments and leave only the '
                 'flattened segments remaining.<br/>This cannot be undone.',

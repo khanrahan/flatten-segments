@@ -25,11 +25,11 @@ Flame loads every `flatten_segments*.py` from one folder.
 - Window: `_window_main` (`WindowMain`). It emits Qt signals; the controller
   connects them, pushes in `sources` and reads `source_selected`.
 - Widgets: `_pyflame_button`, `_pyflame_colors`, `_pyflame_label`,
-  `_pyflame_message_window`, `_pyflame_push_button_menu`, plus
-  `_window_mixin` are copies of the pyflame-lib-knhn library
-  (`../pyflame-lib-knhn/`, `master` branch), with only their imports renamed
-  (`pyflame_window_mixin` → `_window_mixin`). Fix them there first, then
-  copy across.
+  `_pyflame_push_button_menu`, `_pyflame_window_message`
+  (`PyFlameWindowMessage`) plus `_pyflame_window_mixin` are copies of the
+  pyflame-lib-knhn library (`../pyflame-lib-knhn/`, `master` branch), with
+  only their imports renamed (`pyflame_window_mixin` →
+  `_pyflame_window_mixin`). Fix them there first, then copy across.
 
 ## Conventions
 
@@ -39,6 +39,11 @@ Flame loads every `flatten_segments*.py` from one folder.
   (`_segments_flatten`).
 - Style is set in `pyproject.toml`: single quotes, Google docstrings, code
   lines ≤ 88, docstring lines ≤ 79.
+- Get the Flame main window with `WindowMain.get_flame_parent()` (from
+  `WindowMixin`) and print a message when it returns None. Don't write a
+  controller copy of the lookup.
+- Buttons have no callback; connect `clicked` to a small method that emits
+  the window's own signal.
 - Rename files with `git mv`, never a plain move.
 
 ## Leave as is

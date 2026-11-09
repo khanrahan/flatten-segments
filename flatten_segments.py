@@ -37,7 +37,6 @@ from __future__ import annotations
 from typing import Any
 
 import flame
-from PySide6 import QtWidgets
 
 from flatten_segments_pyflame_window_message import PyFlameWindowMessage
 from flatten_segments_window_main import WindowMain
@@ -80,9 +79,11 @@ class FlattenSegments:
 
         # Windows
         self._windows = {
-            'parent': self._get_flame_parent(),
+            'parent': WindowMain.get_flame_parent(),
             'main': None,
         }
+        if self._windows['parent'] is None:
+            self._message('Could not find Flame main window!')
         self._windows['main'] = WindowMain(TITLE_VERSION, self._windows['parent'])
 
         self._windows['main'].sources = [SOURCE_KEEP, SOURCE_DISCARD]
@@ -102,20 +103,6 @@ class FlattenSegments:
             string: Message string to print.
         """
         print(MESSAGE_PREFIX, string)
-
-    @staticmethod
-    def _get_flame_parent() -> QtWidgets.QWidget | None:
-        """Get the Flame main window QtWidget for use as parent window.
-
-        Returns:
-            The Flame main window if found, otherwise None. QtWidgets can
-            accept None as a parent, so returning None is safe.
-        """
-        for widget in QtWidgets.QApplication.topLevelWidgets():
-            if widget.objectName() == 'CF Main Window':
-                return widget
-        FlattenSegments._message('Could not find Flame main window!')
-        return None
 
     @staticmethod
     def _get_specific_parent(

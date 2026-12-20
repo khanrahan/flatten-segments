@@ -122,7 +122,7 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
 
     @property
     def sources(self) -> list[str]:
-        """Get or set the options offered by the starting segments menu.
+        """The options offered by the starting segments menu. Can be set.
 
         Returns:
             The option strings in the starting segments menu.
@@ -135,7 +135,7 @@ class WindowMain(WindowMixin, QtWidgets.QWidget):
 
     @property
     def source_selected(self) -> str:
-        """Get or set the selected starting segments option.
+        """The selected starting segments option. Can be set.
 
         Returns:
             The text of the starting segments menu button.

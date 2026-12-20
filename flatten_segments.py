@@ -1,525 +1,313 @@
 """
 Script Name: Flatten Segments
-Written By: Kieran Hanrahan
+Written by: Kieran Hanrahan
 
-Script Version: 2.1.0
+Script Version: 2.1.1
 Flame Version: 2025
 
 URL: http://github.com/khanrahan/flatten-segments
 
 Creation Date: 01.12.24
-Update Date: 03.07.25
+Update Date: 12.19.26
 
 Description:
 
-    Takes vertically stacked segments and flattens them to just the top most segments.
+    Takes vertically stacked segments and flattens them to just the top most
+    segments.
 
 Menus:
 
-    Right-click selected segments in a sequence --> Edit... --> Flatten Segments
+    Right-click selected segments in a sequence --> Edit... -->
+        Flatten Segments
 
 To Install:
 
-    For all users, copy this file to:
+    Copy all of the flatten_segments*.py files together into the same folder.
+
+    For all users, copy the files to:
     /opt/Autodesk/shared/python/
 
-    For a specific user on Linux, copy this file to:
+    For a specific user on Linux, copy the files to:
     /home/<user_name>/flame/python/
 
-    For a specific user on Mac, copy this file to:
+    For a specific user on Mac, copy the files to:
     /Users/<user_name>/Library/Preferences/Autodesk/flame/python/
-"""
+"""  # noqa: D205, D212, D415
 
-from functools import partial
+from __future__ import annotations
+
+from typing import Any
 
 import flame
-from PySide6 import QtCore, QtGui, QtWidgets
+
+from flatten_segments_pyflame_window_message import PyFlameWindowMessage
+from flatten_segments_window_main import WindowMain
 
 TITLE = 'Flatten Segments'
-VERSION_INFO = (2, 1, 0)
+VERSION_INFO = (2, 1, 1)
 VERSION = '.'.join([str(num) for num in VERSION_INFO])
 TITLE_VERSION = f'{TITLE} v{VERSION}'
 MESSAGE_PREFIX = '[PYTHON]'
-
-
-class FlameButton(QtWidgets.QPushButton):
-    """Custom Qt Flame Button Widget v2.1
-
-    button_name: button text [str]
-    connect: execute when clicked [function]
-    button_color: (optional) normal, blue [str]
-    button_width: (optional) default is 150 [int]
-    button_max_width: (optional) default is 150 [int]
-
-    Usage:
-
-        button = FlameButton(
-            'Button Name', do_something__when_pressed, button_color='blue')
-    """
-
-    def __init__(self, button_name, connect, button_color='normal', button_width=150,
-                 button_max_width=150):
-        super().__init__()
-
-        self.setText(button_name)
-        self.setMinimumSize(QtCore.QSize(button_width, 28))
-        self.setMaximumSize(QtCore.QSize(button_max_width, 28))
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.clicked.connect(connect)
-        if button_color == 'normal':
-            self.setStyleSheet("""
-                QPushButton {
-                    color: rgb(154, 154, 154);
-                    background-color: rgb(58, 58, 58);
-                    border: none;
-                    font: 14px "Discreet"}
-                QPushButton:hover {
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:pressed {
-                    color: rgb(159, 159, 159);
-                    background-color: rgb(66, 66, 66);
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:disabled {
-                    color: rgb(116, 116, 116);
-                    background-color: rgb(58, 58, 58);
-                    border: none}
-                QToolTip {
-                    color: rgb(170, 170, 170);
-                    background-color: rgb(71, 71, 71);
-                    border: 10px solid rgb(71, 71, 71)}""")
-        elif button_color == 'blue':
-            self.setStyleSheet("""
-                QPushButton {
-                    color: rgb(190, 190, 190);
-                    background-color: rgb(0, 110, 175);
-                    border: none;
-                    font: 12px "Discreet"}
-                QPushButton:hover {
-                    border: 1px solid rgb(90, 90, 90)}
-                QPushButton:pressed {
-                    color: rgb(159, 159, 159);
-                    border: 1px solid rgb(90, 90, 90)
-                QPushButton:disabled {
-                    color: rgb(116, 116, 116);
-                    background-color: rgb(58, 58, 58);
-                    border: none}
-                QToolTip {
-                    color: rgb(170, 170, 170);
-                    background-color: rgb(71, 71, 71);
-                    border: 10px solid rgb(71, 71, 71)}""")
-
-
-class FlameLabel(QtWidgets.QLabel):
-    """Custom Qt Flame Label Widget v2.1
-
-    label_name:  text displayed [str]
-    label_type:  (optional) select from different styles:
-                 normal, underline, background. default is normal [str]
-    label_width: (optional) default is 150 [int]
-
-    Usage:
-
-        label = FlameLabel('Label Name', 'normal', 300)
-    """
-
-    def __init__(self, label_name, label_type='normal', label_width=150):
-        super().__init__()
-
-        self.setText(label_name)
-        self.setMinimumSize(label_width, 28)
-        self.setMaximumHeight(28)
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-
-        # Set label stylesheet based on label_type
-
-        if label_type == 'normal':
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-        elif label_type == 'underline':
-            self.setAlignment(QtCore.Qt.AlignCenter)
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    border-bottom: 1px inset rgb(40, 40, 40);
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-        elif label_type == 'background':
-            self.setStyleSheet("""
-                QLabel {
-                    color: rgb(154, 154, 154);
-                    background-color: rgb(30, 30, 30);
-                    padding-left: 5px;
-                    font: 14px "Discreet"}
-                QLabel:disabled {
-                    color: rgb(106, 106, 106)}""")
-
-
-class FlamePushButtonMenu(QtWidgets.QPushButton):
-    """Custom Qt Flame Menu Push Button Widget v3.1
-
-    button_name: text displayed on button [str]
-    menu_options: list of options show when button is pressed [list]
-    menu_width: (optional) width of widget. default is 150. [int]
-    max_menu_width: (optional) set maximum width of widget. default is 2000. [int]
-    menu_action: (optional) execute when button is changed. [function]
-
-    Usage:
-
-        push_button_menu_options = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
-        menu_push_button = FlamePushButtonMenu(
-            'push_button_name', push_button_menu_options)
-
-        or
-
-        push_button_menu_options = ['Item 1', 'Item 2', 'Item 3', 'Item 4']
-        menu_push_button = FlamePushButtonMenu(
-            push_button_menu_options[0], push_button_menu_options)
-
-    Notes:
-        Started as v2.1
-        v3.1 adds a functionionality to set the width of the menu to be the same as the
-        button.
-    """
-
-    def __init__(self, button_name, menu_options, menu_width=240, max_menu_width=2000,
-                 menu_action=None):
-        super().__init__()
-
-        self.button_name = button_name
-        self.menu_options = menu_options
-        self.menu_action = menu_action
-
-        self.setText(button_name)
-        self.setMinimumHeight(28)
-        self.setMinimumWidth(menu_width)
-        self.setMaximumWidth(max_menu_width)  # is max necessary?
-        self.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.setStyleSheet("""
-            QPushButton {
-                color: rgb(154, 154, 154);
-                background-color: rgb(45, 55, 68);
-                border: none;
-                font: 14px "Discreet";
-                padding-left: 9px;
-                text-align: left}
-            QPushButton:disabled {
-                color: rgb(116, 116, 116);
-                background-color: rgb(45, 55, 68);
-                border: none}
-            QPushButton:hover {
-                border: 1px solid rgb(90, 90, 90)}
-            QToolTip {
-                color: rgb(170, 170, 170);
-                background-color: rgb(71, 71, 71);
-                border: 10px solid rgb(71, 71, 71)}""")
-
-        # Menu
-        def match_width():
-            """Match menu width to the parent push button width."""
-            self.pushbutton_menu.setMinimumWidth(self.size().width())
-
-        self.pushbutton_menu = QtWidgets.QMenu(self)
-        self.pushbutton_menu.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.pushbutton_menu.aboutToShow.connect(match_width)
-        self.pushbutton_menu.setStyleSheet("""
-            QMenu {
-                color: rgb(154, 154, 154);
-                background-color: rgb(45, 55, 68);
-                border: none;
-                font: 14px "Discreet"}
-            QMenu::item:selected {
-                color: rgb(217, 217, 217);
-                background-color: rgb(58, 69, 81)}""")
-
-        self.populate_menu(menu_options)
-        self.setMenu(self.pushbutton_menu)
-
-    def create_menu(self, option, menu_action):
-        """Create it!"""
-        self.setText(option)
-
-        if menu_action:
-            menu_action()
-
-    def populate_menu(self, options):
-        """Empty the menu then reassemble the options."""
-        self.pushbutton_menu.clear()
-
-        for option in options:
-            self.pushbutton_menu.addAction(
-                option, partial(self.create_menu, option, self.menu_action))
+SOURCE_KEEP = 'Keep'
+SOURCE_DISCARD = 'Discard'
 
 
 class FlattenSegments:
     """Flatten segments.
 
-    Takes vertically stacked segments and flattens them to just the top most segment.
+    Takes vertically stacked segments and flattens them to just the top most
+    segment.
+
+    Attributes:
+        selection: The original selection, including any transitions.
+        desktop: The current Flame desktop.
+        sequence: The sequence or clip containing the segments.
     """
 
-    def __init__(self, selection):
+    def __init__(self, selection: tuple[object, ...]) -> None:
+        """Initialize FlattenSegments instance and show the main window.
 
-        self.message(TITLE_VERSION)
-        self.message(f'Script called from {__file__}')
+        Args:
+            selection: Tuple of selected Flame objects provided by the Flame
+                API.
+        """
+        self._message(TITLE_VERSION)
+        self._message(f'Script called from {__file__}')
 
         self.selection = selection
 
         self.desktop = flame.project.current_project.current_workspace.desktop
-        self.sequence = None
-        self.sequence_current_time_initial = None
-        self.reel_temp = None
-        self.destination_version = None
-        self.destination_track = None
+        self.sequence: flame.PySequence | flame.PyClip | None = None
 
-        self.discard = False
+        # Windows
+        self._windows = {
+            'parent': WindowMain.get_flame_parent(),
+            'main': None,
+        }
+        if self._windows['parent'] is None:
+            self._message('Could not find Flame main window!')
+        self._windows['main'] = WindowMain(TITLE_VERSION, self._windows['parent'])
 
-        # Starting Dimensions
-        self.window_x = 200
-        self.window_y = 130
+        self._windows['main'].sources = [SOURCE_KEEP, SOURCE_DISCARD]
+        self._windows['main'].source_selected = SOURCE_KEEP
 
-        self.main_window()
+        # Window Signals
+        self._windows['main'].signal_ok.connect(self._on_ok_clicked)
+        self._windows['main'].signal_cancel.connect(self._on_cancel_clicked)
+
+        self._windows['main'].show()
 
     @staticmethod
-    def message(string):
-        """Print message to shell window and append global MESSAGE_PREFIX."""
-        print(' '.join([MESSAGE_PREFIX, string]))
+    def _message(string: str) -> None:
+        """Print message to shell window, prefixed with MESSAGE_PREFIX.
 
-    def get_specific_parent(self, child, targets):
+        Args:
+            string: Message string to print.
+        """
+        print(MESSAGE_PREFIX, string)
+
+    @staticmethod
+    def _get_specific_parent(
+            child: object, targets: type | tuple[type, ...]
+    ) -> object:
         """Ascend up the chain of parents until finding the target object.
 
         Args:
             child: Starting flame object.
-            targets: Tuple.  same as isinstance takes.
+            targets: Type or tuple of types, same as isinstance takes.
+
+        Returns:
+            The first object in the chain that is an instance of targets.
         """
-        parents = []
-
-        while child:
-            if isinstance(child, targets):
-                break
+        while not isinstance(child, targets):
             child = child.parent
-            parents.append(child)
+        return child
 
-        return parents[-1]
+    def _get_sequence_parent(
+            self, child: object
+    ) -> flame.PySequence | flame.PyClip:
+        """Get the parent PySequence or PyClip.
 
-    def get_parent_sequence(self, child):
-        """A timeline seems possible to be PyClip or a PySequence."""
-        return self.get_specific_parent(child, (flame.PyClip, flame.PySequence))
+        A timeline seems possible to be PyClip or a PySequence.
 
-    def get_parent_track(self, flame_object):
-        """Get parent PyTrack object."""
-        return self.get_specific_parent(flame_object, (flame.PyTrack))
+        Args:
+            child: Starting flame object.
 
-    def get_parent_version(self, flame_object):
-        """Get parent PyVersion object."""
-        return self.get_specific_parent(flame_object, (flame.PyVersion))
+        Returns:
+            The parent PySequence or PyClip.
+        """
+        return self._get_specific_parent(child, (flame.PyClip, flame.PySequence))
 
-    def get_track_index(self, segment):
-        """Get index of parent PyTrack."""
-        track = self.get_parent_track(segment)
-        version = self.get_parent_version(segment)
-        return version.tracks.index(track)
+    def _get_segment_order(self, segment: flame.PySegment) -> tuple[int, int]:
+        """Get the indexes of the segment's version and track.
 
-    def get_version_index(self, segment):
-        """Get index of parent PyVersion."""
-        version = self.get_parent_version(segment)
-        return self.sequence.versions.index(version)
+        Args:
+            segment: Segment to look up.
 
-    def deselect_selection(self):
+        Returns:
+            Index of the segment's version within the sequence, then index
+            of its track within that version.
+        """
+        track = self._get_specific_parent(segment, flame.PyTrack)
+        version = self._get_specific_parent(track, flame.PyVersion)
+        return self.sequence.versions.index(version), version.tracks.index(track)
+
+    def _selection_deselect(self) -> None:
         """Deselect everything so that lifting from the sequence may begin."""
         for item in self.selection:
             item.selected = False
 
-    def sort_selection(self):
-        """Sort selected PySegment objects.
+    def _get_segments(self) -> list[flame.PySegment]:
+        """Return the selected segments, leaving out gaps and transitions."""
+        return [
+            item for item in self.selection
+            if isinstance(item, flame.PySegment) and item.type != 'Gap']
 
-        Put the selected segments in order from left to right, bottom to top.  This
-        is necessary so segments on higher tracks overwrite the lower ones.
+    def _segments_flatten(
+            self,
+            segments: list[flame.PySegment],
+            reel_temp: flame.PyReel,
+            destination_track: flame.PyTrack,
+    ) -> None:
+        """Flatten the selected segments.
+
+        This function only takes PySegments. All transitions and gaps should
+        already be filtered out.  Copy each selected segment out and then
+        overwrite edit to the destination track.  Working from the bottom up,
+        the top most segments are what will remain at the end.
+
+        Args:
+            segments: The segments to flatten, ordered bottom to top.
+            reel_temp: Temporary reel to hold the copied segments.
+            destination_track: Track that receives the flattened result.
         """
-        segment_version_track = []
-
-        for segment in self.selection:
-            if not isinstance(segment, flame.PySegment):  # skip PyTransitions
-                continue
-            if segment.type == 'Gap':
-                continue
-            segment_version_track.append(
-                    (segment,
-                     self.get_version_index(segment),
-                     self.get_track_index(segment)))
-
-        ordered_segments = sorted(segment_version_track, key=lambda x: (x[1], x[2]))
-        self.selection = [obj for (obj, version, track) in ordered_segments]
-
-    def create_temp_reel(self):
-        """Create temporary reel.
-
-        Create temporary reel on the desktop to contain the segments during
-        flattening.
-        """
-        self.reel_temp = self.desktop.reel_groups[0].create_reel(
-                'Flatten Segments TEMP')
-
-    def delete_temp_reel(self):
-        """Remove it when no longer needed."""
-        flame.delete(self.reel_temp)
-
-    def create_destination(self):
-        """Create and store destination track & version in self.sequence."""
-        self.destination_version = self.sequence.create_version()
-        self.destination_track = self.destination_version.tracks[0]
-
-    def flatten_segments(self):
-        """Flatten the selection.
-
-        This function only takes PySegments. All transitions and gaps should already
-        be filtered out.  Copy each selected segment out and then overwrite edit to the
-        destination track.  Working from the bottom up, the top most segments are what
-        will remain at the end.
-        """
-        for segment in self.selection:
+        for segment in segments:
             segment.selected = True
-            new_clip = self.sequence.copy_selection_to_media_panel(self.reel_temp)
-            self.sequence.overwrite(new_clip, segment.record_in, self.destination_track)
+            new_clip = self.sequence.copy_selection_to_media_panel(reel_temp)
+            self.sequence.overwrite(new_clip, segment.record_in, destination_track)
             flame.execute_shortcut('Deselect')
 
-    def discard_versions(self):
-        """Delete version of the parent sequence that are not the destination track."""
+    def _versions_discard(self, destination_version: flame.PyVersion) -> None:
+        """Delete every version except the destination version.
+
+        Args:
+            destination_version: The version to keep.
+        """
         for version in self.sequence.versions:
-            if version != self.destination_version:
-                flame.delete(version, confirm=False)
+            if version != destination_version:
+                flame.delete(version, confirm=False)  # confirm this is necessary?
 
-    def deselect_entire_desktop(self):
+    def _desktop_deselect(self) -> None:
         """Deselect entire desktop."""
-        desktop_current = flame.project.current_project.current_workspace.desktop
-
-        for reel_group in desktop_current.reel_groups:
+        for reel_group in self.desktop.reel_groups:
             for reel in reel_group.reels:
                 for child in reel.children:
                     child.selected = False
 
-    def process_selection(self):
-        """Where the work gets done!"""
+    def _selection_process(
+            self, segments: list[flame.PySegment], discard: bool
+    ) -> None:
+        """Flatten the segments onto a new version, then restore the state.
+
+        Args:
+            segments: The segments to flatten.
+            discard: True to delete every version except the new one.
+        """
         # Store Current Sequence & Current Time
-        self.sequence = self.get_parent_sequence(self.selection[0])
-        self.sequence_current_time_initial = self.sequence.current_time.get_value()
+        self.sequence = self._get_sequence_parent(segments[0])
+        time_initial = self.sequence.current_time.get_value()
 
         # Prepare Selection
-        self.deselect_selection()
-        self.sort_selection()
+        self._selection_deselect()
 
-        # Create Temporary Reel
-        self.create_temp_reel()
-        self.message('Created temporary reel.')
+        # Sort bottom to top, so segments on higher tracks overwrite the lower
+        segments = sorted(segments, key=self._get_segment_order)
+
+        # Create Temporary Reel to contain the segments during flattening
+        reel_temp = self.desktop.reel_groups[0].create_reel(
+            'Flatten Segments TEMP')
+        self._message('Created temporary reel.')
 
         # Create Destination Version
-        self.create_destination()
+        destination_version = self.sequence.create_version()
+        destination_track = destination_version.tracks[0]
 
-        # FLatten
-        self.flatten_segments()
-        self.message('Segments flattened.')
+        # Flatten
+        try:
+            self._segments_flatten(segments, reel_temp, destination_track)
+            self._message('Segments flattened.')
+        finally:
+            # Cleanup
+            flame.delete(reel_temp)
+            self._message('Deleted temporary reel.')
 
-        # Cleanup
-        self.delete_temp_reel()
-        self.message('Deleted temporary reel.')
-
-        if self.discard:
-            self.discard_versions()
-            self.message('Discarded original segments.')
+        if discard:
+            self._versions_discard(destination_version)
+            self._message('Discarded original segments.')
 
         flame.execute_shortcut('Close Current Sequence')
 
         # Restore Selection
-        # Necessary to deselect the entire desktop because otherwise the selection moves
-        # to the first clip in the first reel during delete_temp_reel()
-        self.deselect_entire_desktop()
+        # Necessary to deselect the entire desktop because otherwise the
+        # selection moves to the first clip in the first reel when the
+        # temporary reel is deleted.
+        self._desktop_deselect()
         self.sequence.selected = True
 
         # Restore Positioner Position/Time
-        self.sequence.current_time = self.sequence_current_time_initial
+        self.sequence.current_time = time_initial
 
         # Park Vertical Positioner on Destination Track
-        self.sequence.primary_track = self.destination_track
+        self.sequence.primary_track = destination_track
 
-    def main_window(self):
-        """The only GUI."""
+    def _on_ok_clicked(self) -> None:
+        """Handle Ok button press.
 
-        def sources_btn_toggle():
-            """Update discard attribute when toggled."""
-            if self.btn_sources.text() == 'Keep':
-                self.discard = False
-            else:
-                self.discard = True
+        Shows an error and keeps the window open if there are no segments to
+        flatten. Asks for confirmation first if the starting segments are to
+        be discarded. Then closes the window and flattens the segments.
+        """
+        segments = self._get_segments()
 
-        def okay_button():
-            """Triggered when the Okay button at the bottom is pressed."""
-            self.process_selection()
-            self.message('Done!')
-            self.window.close()
+        if not segments:
+            PyFlameWindowMessage.error(
+                'Select at least one segment. '
+                'Gaps and transitions cannot be flattened.',
+                self._windows['main'],
+                title='Nothing to flatten')
+            return
 
-        def cancel_button():
-            """Triggered when the Cancel button at the bottom is pressed."""
-            self.message('Cancelled!')
-            self.window.close()
+        discard = self._windows['main'].source_selected == SOURCE_DISCARD
 
-        self.window = QtWidgets.QWidget()
+        if discard and not PyFlameWindowMessage.confirm(
+                'Confirm Discard',
+                'This will remove the starting segments and leave only the '
+                'flattened segments remaining.<br/>This cannot be undone.',
+                self._windows['main']):
+            return
 
-        self.window.setMinimumSize(self.window_x, self.window_y)
-        self.window.setStyleSheet('background-color: #272727')
-        self.window.setWindowTitle(TITLE_VERSION)
-        self.window.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self._windows['main'].close()
+        self._selection_process(segments, discard)
+        self._message('Done!')
 
-        # Center Window
-        resolution = QtGui.QGuiApplication.primaryScreen().screenGeometry()
-
-        self.window.move(
-                (resolution.width() / 2) - (self.window_x / 2),
-                (resolution.height() / 2) - (self.window_y / 2 + 44))
-
-        # Labels
-        self.label_sources = FlameLabel('Source Segments', 'normal')
-
-        # Buttons
-        self.btn_sources = FlamePushButtonMenu(
-                'Keep', ['Keep', 'Discard'], menu_action=sources_btn_toggle)
-
-        self.btn_ok = FlameButton(
-            'Ok', okay_button, button_color='blue', button_width=110)
-        self.btn_cancel = FlameButton('Cancel', cancel_button, button_width=110)
-
-        # Layout
-        self.grid = QtWidgets.QGridLayout()
-        self.grid.setVerticalSpacing(10)
-        self.grid.setHorizontalSpacing(10)
-        self.grid.addWidget(self.label_sources, 0, 0)
-        self.grid.addWidget(self.btn_sources, 0, 1)
-
-        self.hbox = QtWidgets.QHBoxLayout()
-        self.hbox.addStretch(1)
-        self.hbox.addWidget(self.btn_cancel)
-        self.hbox.addWidget(self.btn_ok)
-
-        self.vbox = QtWidgets.QVBoxLayout()
-        self.vbox.setContentsMargins(20, 20, 20, 20)
-        self.vbox.addLayout(self.grid)
-        self.vbox.addSpacing(20)
-        self.vbox.addLayout(self.hbox)
-
-        self.window.setLayout(self.vbox)
-        self.window.show()
-
-        return self.window
+    def _on_cancel_clicked(self) -> None:
+        """Handle Cancel button press."""
+        self._message('Cancelled!')
+        self._windows['main'].close()
 
 
-def scope_segment(selection):
+def scope_selection_timeline(selection: tuple[object, ...]) -> bool:
     """Return bool for whether selection contains only valid objects.
 
-    PyTransition is included because a shift + left click range selection of segments
-    will include the transitions in between.  Otherwise, the artist will not be
-    presented with the menu item.
+    PyTransition is included because a shift + left click range selection of
+    segments will include the transitions in between.  Otherwise, the artist
+    will not be presented with the menu item.
+
+    Args:
+        selection: Tuple of selected Flame objects to validate.
+
+    Returns:
+        True if all items are PyClip, PySegment or PyTransition objects.
     """
     valid_objects = (
             flame.PyClip,
@@ -529,11 +317,14 @@ def scope_segment(selection):
     return all(isinstance(item, valid_objects) for item in selection)
 
 
-def get_timeline_custom_ui_actions():
-    """Python hook to add custom right click menu inside timeline window."""
-    return [{'name': 'Edit...',
-             'actions': [{'name': 'Flatten Segments',
-                          'isVisible': scope_segment,
-                          'execute': FlattenSegments,
-                          'minimumVersion': '2025'}]
-           }]
+def get_timeline_custom_ui_actions() -> list[dict[str, Any]]:
+    """Add right click menu item to Timeline."""
+    menu_name = 'Edit...'
+    action = {
+        'name': 'Flatten Segments',
+        'isVisible': scope_selection_timeline,
+        'execute': FlattenSegments,
+        'minimumVersion': '2025'
+    }
+    menu = {'name': menu_name, 'actions': [action]}
+    return [menu]
